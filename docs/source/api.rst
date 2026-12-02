@@ -18,3 +18,10 @@ Blockwise Tasks
 
 .. autopydantic_model:: volara_ml.blockwise.Predict
     :members:
+
+
+Blending
+--------
+
+.. automodule:: volara_ml.blockwise.blend
+    :members:

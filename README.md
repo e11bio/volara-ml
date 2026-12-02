@@ -17,7 +17,7 @@ pip install "volara-ml[jax]"    # with Jax support     (or: uv add "volara-ml[ja
 ```
 
 # Available blockwise operations:
-- `Predict`: Model Prediction (requires `torch` or `jax` extra)
+- `Predict`: Model Prediction (requires `torch` or `jax` extra); `blend=Blend(...)` predicts overlapping, blended tiles for models whose output depends on the whole input window
 
 ## Contributing
 
