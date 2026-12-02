@@ -3,6 +3,7 @@ from typing import Any
 
 import pytest
 from funlib.geometry import Coordinate
+from volara.logging import get_log_basedir, set_log_basedir
 
 from volara_ml.models import JaxModel, Model, TorchModel
 
@@ -99,3 +100,11 @@ def saved_model(tmp_path_factory):
         return models[kind]
 
     return get
+
+
+@pytest.fixture
+def log_dir(tmp_path):
+    """Point volara's worker logs and block-done cache at `tmp_path`."""
+    previous = get_log_basedir()
+    yield set_log_basedir(tmp_path / "volara_logs")
+    set_log_basedir(previous)

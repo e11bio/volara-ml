@@ -10,11 +10,12 @@ from funlib.geometry import Coordinate, Roi
 from funlib.persistence import Array
 from gunpowder import ArrayKey, Batch, BatchProvider
 from gunpowder.nodes.generic_predict import GenericPredict
-from pydantic import Field
+from pydantic import Field, model_validator
 from volara.blockwise import BlockwiseTask
 from volara.datasets import LSD, Affs, Dataset, Raw
 
 from ..models import JaxModel, Model, TorchModel
+from .blend import Blend, accumulate, blended, lattice, reach, tile_weight
 
 logger = logging.getLogger(__file__)
 
@@ -94,12 +95,34 @@ class Predict(BlockwiseTask):
     ]
     in_data: Raw
     out_data: list[OutDataType | None]
+    blend: Blend | None = None
+    """
+    Overlapping, blended tiles instead of one forward pass per block, for a
+    model whose output depends on the whole input window; see
+    :class:`~volara_ml.blockwise.Blend`. ``None`` (the default) predicts
+    abutting tiles, each block from one forward pass.
+    """
 
     # volara declares these base fields as `str` and `bool`; narrowing them is
     # how every volara task fixes its value. Drop the ignores once volara types
     # the base fields so that a narrowed override is accepted.
     fit: Literal["overhang"] = "overhang"  # ty: ignore[invalid-mutable-override]
     read_write_conflict: Literal[False] = False  # ty: ignore[invalid-mutable-override]
+
+    @model_validator(mode="after")
+    def _blend_fits_the_tile(self) -> "Predict":
+        if self.blend is not None:
+            tile = self.checkpoint.eval_output_shape
+            stride = self.blend.stride
+            if stride.dims != tile.dims:
+                raise ValueError(
+                    f"blend.stride {stride} has {stride.dims} axes; the model's output has {tile.dims}"
+                )
+            if any(s > t for s, t in zip(stride, tile, strict=True)):
+                raise ValueError(
+                    f"blend.stride {stride} exceeds the model's evaluation output shape {tile}"
+                )
+        return self
 
     @property
     def out_array_dtype(self) -> np.dtype:
@@ -123,19 +146,35 @@ class Predict(BlockwiseTask):
 
     @property
     def write_size(self) -> Coordinate:
+        if self.blend is not None:
+            return self.blend.stride * self.blend.block * self.voxel_size
         return self.checkpoint_config.eval_output_shape * self.voxel_size
 
     @property
-    def context_size(self) -> Coordinate | tuple[Coordinate, Coordinate]:
+    def model_context(self) -> tuple[Coordinate, Coordinate]:
+        """The model's context below and above a tile's output, in voxels."""
         context = self.checkpoint_config.context
         if isinstance(context, Coordinate):
-            return context * self.voxel_size
+            return context, context
         elif isinstance(context[0], Coordinate) and isinstance(context[1], Coordinate):
-            return (context[0] * self.voxel_size, context[1] * self.voxel_size)
+            return context[0], context[1]
         else:
             raise NotImplementedError(
                 f"Unsupported context {context} type: {type(context)}. Expected Coordinate or tuple of Coordinates."
             )
+
+    @property
+    def context_size(self) -> Coordinate | tuple[Coordinate, Coordinate]:
+        low, high = self.model_context
+        if self.blend is not None:
+            # every tile that meets a block reaches into the block's context
+            below, above = reach(
+                self.checkpoint_config.eval_output_shape, self.blend.stride
+            )
+            low, high = low + below, high + above
+        if low == high:
+            return low * self.voxel_size
+        return (low * self.voxel_size, high * self.voxel_size)
 
     @property
     def task_name(self) -> str:
@@ -187,6 +226,11 @@ class Predict(BlockwiseTask):
             device = self.checkpoint.select_device(0)
 
         logging.info(f"using device {device}")
+
+        if self.blend is not None:
+            with self.blended_process_block_func(device) as process_block:
+                yield process_block
+            return
 
         input_key = gp.ArrayKey("INPUT_KEY")
         output_keys = [
@@ -249,3 +293,58 @@ class Predict(BlockwiseTask):
                     pipeline.request_batch(request)
 
                 yield process_block
+
+    @contextmanager
+    def blended_process_block_func(self, device):
+        """The per-block function with :attr:`blend` set: the lattice tiles
+        that meet the block, read with zero fill beyond the input, through the
+        checkpoint's predict callable, accumulated with the blend's weight and
+        written through :meth:`Model.to_out_dtype`; see
+        :mod:`volara_ml.blockwise.blend`."""
+        assert self.blend is not None
+        in_array = self.in_data.array("r")
+        out_arrays = {
+            i: Dataset.array(out_data, "a")
+            for i, out_data in enumerate(self.out_data)
+            if out_data is not None
+        }
+        voxel_size = self.voxel_size
+        write_roi = self.write_roi  # the lattice's origin and extent
+        tile = self.checkpoint.eval_output_shape
+        stride = self.blend.stride
+        context_low, context_high = self.model_context
+        weight = tile_weight(self.blend.weight, tile, stride)
+        tiles = lattice(write_roi.shape / voxel_size, tile, stride)
+
+        with self.checkpoint.predict(device) as predict_fn:
+
+            def forward(position: tuple[int, ...]) -> list[np.ndarray]:
+                out_roi = Roi(
+                    write_roi.offset + Coordinate(position) * voxel_size,
+                    tile * voxel_size,
+                )
+                in_roi = out_roi.grow(
+                    context_low * voxel_size, context_high * voxel_size
+                )
+                data = in_array.to_ndarray(in_roi)  # zero beyond the input, as gp.Pad
+                while data.ndim < voxel_size.dims + 2:  # batch and channel axes
+                    data = data[None]
+                outputs = predict_fn(data)
+                return [outputs[i][0] for i in out_arrays]
+
+            def process_block(block):
+                if np.count_nonzero(in_array.to_ndarray(block.write_roi)) == 0:
+                    return
+
+                region = block.write_roi.intersect(write_roi)
+                lo = (region.offset - write_roi.offset) / voxel_size
+                shape = region.shape / voxel_size
+                totals, weight_sum, _ = accumulate(
+                    forward, tiles, tile, weight, lo, shape
+                )
+                for i, output in zip(
+                    out_arrays, blended(totals, weight_sum), strict=True
+                ):
+                    out_arrays[i][region] = self.checkpoint.to_out_dtype(output)
+
+            yield process_block
