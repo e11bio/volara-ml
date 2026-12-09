@@ -10,7 +10,7 @@ from funlib.geometry import Coordinate, Roi
 from funlib.persistence import Array
 from gunpowder import ArrayKey, Batch, BatchProvider
 from gunpowder.nodes.generic_predict import GenericPredict
-from pydantic import Field
+from pydantic import Field, model_validator
 from volara.blockwise import BlockwiseTask
 from volara.datasets import LSD, Affs, Dataset, Raw
 
@@ -100,6 +100,18 @@ class Predict(BlockwiseTask):
     # the base fields so that a narrowed override is accepted.
     fit: Literal["overhang"] = "overhang"  # ty: ignore[invalid-mutable-override]
     read_write_conflict: Literal[False] = False  # ty: ignore[invalid-mutable-override]
+
+    @model_validator(mode="after")
+    def _measure_the_gpu_when_workers_may_use_one(self) -> "Predict":
+        """``uses_gpu`` (volara's flag that has daisy record each block's
+        GPU memory and utilisation) defaults to what the model says of the
+        machine the task is built on: on for a model that would be given a
+        GPU there, off for a prediction on the CPU. Workers choose their
+        device themselves (``select_device``), so when they run on other
+        machines than the one building the task, pass ``uses_gpu``."""
+        if "uses_gpu" not in self.model_fields_set:
+            self.uses_gpu = self.checkpoint.may_use_gpu()
+        return self
 
     @property
     def out_array_dtype(self) -> np.dtype:

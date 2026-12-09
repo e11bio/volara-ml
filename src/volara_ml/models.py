@@ -119,6 +119,18 @@ class Model(StrictBaseModel, ABC):
         """Return the device to use for the given worker."""
         pass
 
+    def may_use_gpu(self) -> bool:
+        """Whether a worker of this model may be given a GPU by
+        :meth:`select_device`: what ``Predict`` tells daisy as ``uses_gpu``
+        unless told otherwise.
+
+        It is asked where the task is built, before any worker exists, so
+        an answer must not create a GPU context there. True unless the
+        backend can rule a GPU out at that price: daisy records no GPU
+        reading for a worker that stays on the CPU.
+        """
+        return True
+
     @property
     @abstractmethod
     def eval_input_shape(self) -> Coordinate:
@@ -243,6 +255,12 @@ class TorchModel(Model):
 
         n = torch.cuda.device_count()
         return "cpu" if n == 0 else f"cuda:{worker_id % n}"
+
+    def may_use_gpu(self) -> bool:
+        # the condition of select_device; counting devices creates no context
+        import torch
+
+        return torch.cuda.device_count() > 0
 
     @property
     def eval_input_shape(self) -> Coordinate:
