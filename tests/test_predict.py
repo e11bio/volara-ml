@@ -48,3 +48,37 @@ def test_predict_writes_model_output_as_uint8_over_every_block(
     np.testing.assert_array_equal(
         written[:], np.arange(128, dtype=np.uint8).reshape(1, 8, 16)
     )
+
+
+@pytest.mark.parametrize(
+    "gpus, kwargs, expected",
+    [
+        (1, {}, True),
+        (0, {}, False),
+        (1, {"uses_gpu": False}, False),
+        (0, {"uses_gpu": True}, True),
+    ],
+)
+def test_predict_has_daisy_measure_the_gpu_when_torch_would_use_one(
+    saved_model, gpus, kwargs, expected, tmp_path, log_dir, monkeypatch
+):
+    torch = pytest.importorskip("torch")
+    monkeypatch.setattr(torch.cuda, "device_count", lambda: gpus)
+    prepare_ds(
+        store=str(tmp_path / "data.zarr/raw"),
+        shape=(8, 16),
+        voxel_size=Coordinate(1, 1),
+        dtype=np.uint8,
+        mode="w",
+    )
+
+    task = Predict(
+        checkpoint=saved_model("torch-pickle"),
+        in_data=Raw(store=tmp_path / "data.zarr/raw"),
+        out_data=[Raw(store=tmp_path / "data.zarr/prediction")],
+        **kwargs,
+    )
+
+    # multiprocessing=True builds the daisy task without loading the model
+    with task.task(multiprocessing=True) as daisy_task:
+        assert daisy_task.uses_gpu is expected
