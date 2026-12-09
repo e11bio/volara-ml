@@ -96,6 +96,13 @@ fail_under = 43
 show_missing = true
 skip_covered = true
 
+# TEMPORARY, remove before merge: Predict needs BlockwiseTask.uses_gpu, which
+# is on a volara branch (e11bio/volara#120) and not released. Once volara is
+# released with it, drop this table, raise the volara floor above to that
+# release and relock.
+[tool.uv.sources]
+volara = { git = "https://github.com/e11bio/volara", branch = "blockwise-uses-gpu" }
+
 [tool.uv]
 # Lock only; not part of the published metadata. volara caps llvmlite below
 # 0.46 on Intel macOS, and uv would otherwise hold every platform at the
