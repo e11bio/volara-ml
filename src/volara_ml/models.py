@@ -409,6 +409,8 @@ def shared_output_shape(models: Sequence[Model]) -> Coordinate:
     """
     if len(models) == 0:
         raise ValueError("At least one model is required")
+    if len(models) == 1:
+        return models[0].eval_output_shape
     dims = {model.eval_output_shape.dims for model in models}
     if len(dims) != 1:
         raise ValueError(

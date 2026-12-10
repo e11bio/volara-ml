@@ -98,6 +98,25 @@ def test_shared_output_shape_of_one_model_is_its_eval_output_shape():
     assert shared_output_shape([model]) == model.eval_output_shape == (20, 8)
 
 
+def test_shared_output_shape_of_one_model_keeps_an_off_step_eval_output_shape():
+    from volara_ml.models import shared_output_shape
+
+    # 4 + 6 is not on the 4 + 4k lattice; one model still evaluates as configured.
+    model = shape_model(
+        Coordinate(
+            4,
+        ),
+        Coordinate(
+            4,
+        ),
+        growth=Coordinate(
+            6,
+        ),
+    )
+
+    assert shared_output_shape([model]) == (10,)
+
+
 def test_shared_output_shape_is_the_smallest_common_shape_past_every_eval_shape():
     from volara_ml.models import shared_output_shape
 

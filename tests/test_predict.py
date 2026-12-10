@@ -123,3 +123,15 @@ def test_predict_needs_one_out_data_entry_per_output_of_several_models(
             in_data=Raw(store=tmp_path / "raw"),
             out_data=[Raw(store=tmp_path / "out")],
         )
+
+
+def test_a_one_model_list_is_the_same_task_as_the_bare_model(saved_model, tmp_path):
+    model = saved_model("torch-pickle")
+    in_data = Raw(store=tmp_path / "raw")
+
+    bare = Predict(checkpoint=model, in_data=in_data, out_data=[None])
+    listed = Predict(checkpoint=[model], in_data=in_data, out_data=[None])
+
+    assert listed.checkpoint_config == bare.checkpoint_config == model
+    assert listed.task_name == bare.task_name
+    assert Predict.model_validate_json(listed.model_dump_json()) == listed

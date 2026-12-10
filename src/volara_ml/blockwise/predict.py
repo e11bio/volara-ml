@@ -116,7 +116,8 @@ class Predict(BlockwiseTask):
     the smallest output shape that each of them can produce and that is at least
     each model's `eval_output_shape` (see
     :func:`volara_ml.models.shared_output_shape`). Each model gets its own
-    context around the block, and the block reads the largest of them.
+    context around the block, and the block reads the largest of them. Every
+    model is loaded on the worker's device at the same time.
     """
 
     task_type: Literal["predict"] = "predict"
