@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 import gc
+import math
 from abc import ABC, abstractmethod
-from collections.abc import Callable, Generator
-from contextlib import contextmanager
+from collections.abc import Callable, Generator, Sequence
+from contextlib import AbstractContextManager, contextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
 
@@ -106,7 +107,7 @@ class Model(StrictBaseModel, ABC):
     @abstractmethod
     def predict(
         self, device: Any
-    ) -> Generator[Callable[[np.ndarray], list[np.ndarray]], None, None]:
+    ) -> AbstractContextManager[Callable[[np.ndarray], list[np.ndarray]]]:
         """Context manager that yields a predict callable.
 
         Loads the model onto the given device on entry and frees GPU memory
@@ -371,3 +372,78 @@ class JaxModel(Model):
             return [num_channels]
         elif isinstance(num_channels, list):
             return num_channels
+
+
+def _merge_congruences(
+    a: tuple[int, int], b: tuple[int, int]
+) -> tuple[int, int] | None:
+    """Combine `x = r1 (mod m1)` and `x = r2 (mod m2)` into one congruence.
+
+    A modulus of 0 means `x = r` exactly. Returns None if no `x` satisfies both.
+    """
+    (r1, m1), (r2, m2) = a, b
+    if m1 == 0 or m2 == 0:
+        if m1 == 0 and m2 == 0:
+            return (r1, 0) if r1 == r2 else None
+        (r, _), (r_other, m_other) = (a, b) if m1 == 0 else (b, a)
+        return (r, 0) if (r - r_other) % m_other == 0 else None
+    g = math.gcd(m1, m2)
+    if (r2 - r1) % g != 0:
+        return None
+    lcm = m1 // g * m2
+    k = ((r2 - r1) // g * pow(m1 // g, -1, m2 // g)) % (m2 // g)
+    return ((r1 + m1 * k) % lcm, lcm)
+
+
+def shared_output_shape(models: Sequence[Model]) -> Coordinate:
+    """The smallest output shape, in voxels, that every model can produce.
+
+    A model can produce an output of shape `min_output_shape + k * min_step_shape`
+    for any whole `k >= 0`. The shared shape is, per axis, the smallest such value
+    that all models have in common and that is at least each model's
+    `eval_output_shape`. For a single model this is its `eval_output_shape`.
+
+    Raises:
+        ValueError: if the models have different numbers of spatial axes, or if
+            no output shape is valid for all of them on some axis.
+    """
+    if len(models) == 0:
+        raise ValueError("At least one model is required")
+    if len(models) == 1:
+        return models[0].eval_output_shape
+    dims = {model.eval_output_shape.dims for model in models}
+    if len(dims) != 1:
+        raise ValueError(
+            f"Models have different numbers of spatial axes: {sorted(dims)}"
+        )
+
+    shape = []
+    for axis in range(dims.pop()):
+        congruence: tuple[int, int] | None = (0, 1)
+        for model in models:
+            congruence = _merge_congruences(
+                congruence,
+                (int(model.min_output_shape[axis]), int(model.min_step_shape[axis])),
+            )
+            if congruence is None:
+                raise ValueError(
+                    f"Models have no output shape in common on axis {axis}: "
+                    + ", ".join(
+                        f"{model.min_output_shape[axis]} + k * "
+                        f"{model.min_step_shape[axis]}"
+                        for model in models
+                    )
+                )
+        remainder, modulus = congruence
+        lower = max(int(model.eval_output_shape[axis]) for model in models)
+        if modulus == 0:
+            if remainder < lower:
+                raise ValueError(
+                    f"Models have no output shape in common on axis {axis}: "
+                    f"a model with step 0 fixes it at {remainder}, but another "
+                    f"model evaluates at {lower}"
+                )
+            shape.append(remainder)
+        else:
+            shape.append(remainder + -(-(lower - remainder) // modulus) * modulus)
+    return Coordinate(shape)
