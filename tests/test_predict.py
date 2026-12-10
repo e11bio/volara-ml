@@ -48,3 +48,78 @@ def test_predict_writes_model_output_as_uint8_over_every_block(
     np.testing.assert_array_equal(
         written[:], np.arange(128, dtype=np.uint8).reshape(1, 8, 16)
     )
+
+
+@pytest.fixture
+def shifting_model(tmp_path):
+    """A valid 3x3 convolution that copies the voxel up and to the left of each
+    output voxel, declared with output steps of 2 and an output of 10x10."""
+    torch = pytest.importorskip("torch")
+    from volara_ml.models import TorchModel
+
+    module = torch.nn.Conv2d(1, 1, 3, bias=False)
+    torch.nn.init.zeros_(module.weight)
+    with torch.no_grad():
+        module.weight[0, 0, 0, 0] = 1.0
+    torch.save(module, tmp_path / "shift")
+    return TorchModel(
+        save_path=tmp_path / "shift",
+        in_channels=1,
+        out_channels=1,
+        out_range=(0.0, 2.0),
+        min_input_shape=Coordinate(4, 4),
+        min_output_shape=Coordinate(2, 2),
+        min_step_shape=Coordinate(2, 2),
+        pred_size_growth=Coordinate(8, 8),
+    )
+
+
+def test_predict_runs_several_models_on_one_shared_block(
+    saved_model, shifting_model, tmp_path, log_dir
+):
+    # The halving model evaluates 8x8 with no context; the shifting model 10x10
+    # in steps of 2 with one voxel of context. Both can produce 10x10, so that
+    # is the block, and the block reads one voxel around it for the shifting
+    # model alone.
+    raw_array = prepare_ds(
+        store=str(tmp_path / "data.zarr/raw"),
+        shape=(10, 20),
+        offset=Coordinate(0, 0),
+        voxel_size=Coordinate(1, 1),
+        axis_names=["y", "x"],
+        units=["nm", "nm"],
+        dtype=np.uint8,
+        mode="w",
+    )
+    raw = np.arange(1, 401, 2, dtype=np.uint16).reshape(10, 20) % 256
+    raw_array[:] = raw.astype(np.uint8)
+
+    halved = Raw(store=tmp_path / "data.zarr/halved")
+    shifted = Raw(store=tmp_path / "data.zarr/shifted")
+    task = Predict(
+        checkpoint=[saved_model("torch-pickle"), shifting_model],
+        in_data=Raw(store=tmp_path / "data.zarr/raw", scale_shift=(1 / 255, 0)),
+        out_data=[halved, shifted],
+    )
+    assert task.write_size == Coordinate(10, 10)
+    assert task.context_size == (Coordinate(1, 1), Coordinate(1, 1))
+
+    task.run_blockwise(multiprocessing=False)
+
+    # Odd values over out_range width 1 (halving) or 2 (shifting) land on k + 0.5.
+    np.testing.assert_array_equal(halved.array("r")[:], (raw // 2)[None])
+    expected_shift = np.zeros_like(raw)
+    expected_shift[1:, 1:] = raw[:-1, :-1]
+    np.testing.assert_array_equal(shifted.array("r")[:], (expected_shift // 2)[None])
+
+
+def test_predict_needs_one_out_data_entry_per_output_of_several_models(
+    saved_model, tmp_path
+):
+    model = saved_model("torch-pickle")
+    with pytest.raises(ValueError, match="one entry"):
+        Predict(
+            checkpoint=[model, model],
+            in_data=Raw(store=tmp_path / "raw"),
+            out_data=[Raw(store=tmp_path / "out")],
+        )
