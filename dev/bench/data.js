@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797437558180,
+  "lastUpdate": 1797437992638,
   "repoUrl": "https://github.com/e11bio/volara-ml",
   "entries": {
     "volara-ml": [
@@ -208,6 +208,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "pytest wall time",
             "value": 23.143,
+            "unit": "s",
+            "extra": "`uv run pytest --cov-report=xml` in the tests job"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "William Patton",
+            "username": "pattonw",
+            "email": "wllmpttn24@gmail.com"
+          },
+          "committer": {
+            "name": "GitHub",
+            "username": "web-flow",
+            "email": "noreply@github.com"
+          },
+          "id": "92bc24512c1260369b2f7f797d1de50539faa33a",
+          "message": "Merge pull request #17 from e11bio/release-1.4.0\n\nRelease 1.4.0",
+          "timestamp": "2026-12-16T16:17:22Z",
+          "url": "https://github.com/e11bio/volara-ml/commit/92bc24512c1260369b2f7f797d1de50539faa33a"
+        },
+        "date": 1797437990796,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "import volara_ml.models, volara_ml.blockwise (cold)",
+            "value": 4182.602,
+            "range": "± 42.256",
+            "unit": "ms",
+            "extra": "interpreter startup 11.7 ms subtracted; n=10"
+          },
+          {
+            "name": "pytest wall time",
+            "value": 25.419,
             "unit": "s",
             "extra": "`uv run pytest --cov-report=xml` in the tests job"
           }
