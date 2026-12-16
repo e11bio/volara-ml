@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797432525514,
+  "lastUpdate": 1797437558180,
   "repoUrl": "https://github.com/e11bio/volara-ml",
   "entries": {
     "volara-ml": [
@@ -173,6 +173,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "pytest wall time",
             "value": 24.626,
+            "unit": "s",
+            "extra": "`uv run pytest --cov-report=xml` in the tests job"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "William Patton",
+            "username": "pattonw",
+            "email": "wllmpttn24@gmail.com"
+          },
+          "committer": {
+            "name": "GitHub",
+            "username": "web-flow",
+            "email": "noreply@github.com"
+          },
+          "id": "8b8da877a5c46e37d6f3229f2a16fa1e351560b4",
+          "message": "Merge pull request #15 from e11bio/predict-uses-gpu\n\nPredict: have daisy measure the GPU when the model would be given one",
+          "timestamp": "2026-12-16T16:10:03Z",
+          "url": "https://github.com/e11bio/volara-ml/commit/8b8da877a5c46e37d6f3229f2a16fa1e351560b4"
+        },
+        "date": 1797437557381,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "import volara_ml.models, volara_ml.blockwise (cold)",
+            "value": 3875.785,
+            "range": "± 75.996",
+            "unit": "ms",
+            "extra": "interpreter startup 10.0 ms subtracted; n=10"
+          },
+          {
+            "name": "pytest wall time",
+            "value": 23.143,
             "unit": "s",
             "extra": "`uv run pytest --cov-report=xml` in the tests job"
           }
