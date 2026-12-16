@@ -1887,7 +1887,7 @@ wheels = [
 
 [[package]]
 name = "funlib-persistence"
-version = "0.9.3"
+version = "0.11.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "dask" },
@@ -1901,9 +1901,9 @@ dependencies = [
     { name = "toml" },
     { name = "zarr" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/04/86/8eeae236fdb70e298dfd8965fe6ba1e8459400811490716c8e4171329441/funlib_persistence-0.9.3.tar.gz", hash = "sha256:7dfd317b071855fe1d304690b8fcbbc429982beb2a170b3f8e9506c728a6ee34", size = 98182, upload-time = "2026-12-09T16:32:11.466Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/20/6a/0ed680cd2dfcec49a7f910e53cd4dc34be564b45d4d09e76dee33817c67c/funlib_persistence-0.11.0.tar.gz", hash = "sha256:bb71a9e810521f32643df48e9bd67db9428724f257e99ad8bf3f571578dfe4e0", size = 115296, upload-time = "2026-12-16T15:16:16.179Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/b9/28/bb0f1f7e9c8c39df509d020d10f467a04b07fedd5f39e0494377fbcd184e/funlib_persistence-0.9.3-py3-none-any.whl", hash = "sha256:c2c15da41cbf3580c8e9dfca2ab955248bf9eaf485bc5e0fa6d271b7bdedcb81", size = 64441, upload-time = "2026-12-09T16:32:10.409Z" },
+    { url = "https://files.pythonhosted.org/packages/b0/df/c3eb02feb116ff8e82ed48ddb58400c50d5d02daee8db81ad693e941ff1f/funlib_persistence-0.11.0-py3-none-any.whl", hash = "sha256:4721d7843a459e3b8aa421be1823ae113991148b35b73e4a7e37426ec2202fba", size = 72218, upload-time = "2026-12-16T15:16:15.176Z" },
 ]
 
 [[package]]
@@ -6785,8 +6785,8 @@ wheels = [
 
 [[package]]
 name = "volara"
-version = "2.3.0"
-source = { git = "https://github.com/e11bio/volara?branch=blockwise-uses-gpu#31d8e4aa30f21a7a656f0a76c0b541705752f5cd" }
+version = "2.4.0"
+source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "click" },
     { name = "cloud-volume" },
@@ -6806,6 +6806,10 @@ dependencies = [
     { name = "scikit-image" },
     { name = "scipy" },
     { name = "universal-pathlib" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/8f/95/b9f6a6caa9425bbf82941cf97d0d30ca2c0ac9a1f610146f053ba46905e0/volara-2.4.0.tar.gz", hash = "sha256:13d9e3c997284c9ad18ff8f79ed6d0c9fcb310ba6fa8d2ba1f388f7b854a5f8f", size = 146309, upload-time = "2026-12-16T15:49:33.654Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/1b/00/8eadd36d4247ce5c3f5370a75e5e550d9c5af6808b67a04bddb124c5d6de/volara-2.4.0-py3-none-any.whl", hash = "sha256:0f081ac20e7bc78f7362670568bc49755658d34b62970184f9367dcf1b704206", size = 95360, upload-time = "2026-12-16T15:49:32.557Z" },
 ]
 
 [[package]]
@@ -6856,7 +6860,7 @@ docs = [
 
 [package.metadata]
 requires-dist = [
-    { name = "daisy", specifier = ">=1.2.2" },
+    { name = "daisy", specifier = ">=2.0.3" },
     { name = "flax", marker = "extra == 'jax'", specifier = ">=0.8" },
     { name = "funlib-geometry", specifier = ">=0.3" },
     { name = "funlib-persistence", specifier = ">=0.7" },
@@ -6865,7 +6869,7 @@ requires-dist = [
     { name = "orbax-checkpoint", marker = "extra == 'jax'", specifier = ">=0.5" },
     { name = "pydantic", specifier = ">=2.6.3" },
     { name = "torch", marker = "extra == 'torch'", specifier = ">=2.4" },
-    { name = "volara", git = "https://github.com/e11bio/volara?branch=blockwise-uses-gpu" },
+    { name = "volara", specifier = ">=2.4.0" },
 ]
 provides-extras = ["torch", "jax"]
 

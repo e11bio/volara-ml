@@ -9,8 +9,8 @@ description = "Plugin for Volara including ML-related tasks. This includes the `
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
-    "volara>=2.1.1",
-    "daisy>=1.2.2",
+    "volara>=2.4.0",
+    "daisy>=2.0.3",
     "gunpowder>=1.5.0",
     "funlib.geometry>=0.3",
     "funlib.persistence>=0.7",
@@ -95,13 +95,6 @@ source = ["volara_ml"]
 fail_under = 43
 show_missing = true
 skip_covered = true
-
-# TEMPORARY, remove before merge: Predict needs BlockwiseTask.uses_gpu, which
-# is on a volara branch (e11bio/volara#120) and not released. Once volara is
-# released with it, drop this table, raise the volara floor above to that
-# release and relock.
-[tool.uv.sources]
-volara = { git = "https://github.com/e11bio/volara", branch = "blockwise-uses-gpu" }
 
 [tool.uv]
 # Lock only; not part of the published metadata. volara caps llvmlite below
