@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1795623380657,
+  "lastUpdate": 1797432525514,
   "repoUrl": "https://github.com/e11bio/volara-ml",
   "entries": {
     "volara-ml": [
@@ -138,6 +138,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "pytest wall time",
             "value": 20.065,
+            "unit": "s",
+            "extra": "`uv run pytest --cov-report=xml` in the tests job"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "William Patton",
+            "username": "pattonw",
+            "email": "wllmpttn24@gmail.com"
+          },
+          "committer": {
+            "name": "GitHub",
+            "username": "web-flow",
+            "email": "noreply@github.com"
+          },
+          "id": "dab3605c10e5f1185360dcb703ef721a2a2abbb7",
+          "message": "Merge pull request #16 from e11bio/claude/project-thread-ti8rti\n\nduet/1on1s-thread: Predict: run several models on one shared block",
+          "timestamp": "2026-12-16T14:45:57Z",
+          "url": "https://github.com/e11bio/volara-ml/commit/dab3605c10e5f1185360dcb703ef721a2a2abbb7"
+        },
+        "date": 1797432524930,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "import volara_ml.models, volara_ml.blockwise (cold)",
+            "value": 3724.622,
+            "range": "± 88.05",
+            "unit": "ms",
+            "extra": "interpreter startup 10.7 ms subtracted; n=10"
+          },
+          {
+            "name": "pytest wall time",
+            "value": 24.626,
             "unit": "s",
             "extra": "`uv run pytest --cov-report=xml` in the tests job"
           }
