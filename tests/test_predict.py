@@ -50,6 +50,52 @@ def test_predict_writes_model_output_as_uint8_over_every_block(
     )
 
 
+@pytest.mark.parametrize(
+    "gpus, kinds, kwargs, expected",
+    [
+        (1, "torch-pickle", {}, True),
+        (0, "torch-pickle", {}, False),
+        (1, "torch-pickle", {"uses_gpu": False}, False),
+        (0, "torch-pickle", {"uses_gpu": True}, True),
+        # a JAX model keeps the base answer: it may be given a GPU
+        (0, "jax-msgpack", {}, True),
+        # several models: measured when any of them would be given a GPU
+        (0, ["torch-pickle", "torch-pickle"], {}, False),
+        (0, ["torch-pickle", "jax-msgpack"], {}, True),
+    ],
+)
+def test_predict_has_daisy_measure_the_gpu_when_a_model_would_use_one(
+    saved_model, gpus, kinds, kwargs, expected, tmp_path, log_dir, monkeypatch
+):
+    torch = pytest.importorskip("torch")
+    monkeypatch.setattr(torch.cuda, "device_count", lambda: gpus)
+    prepare_ds(
+        store=str(tmp_path / "data.zarr/raw"),
+        shape=(8, 16),
+        voxel_size=Coordinate(1, 1),
+        dtype=np.uint8,
+        mode="w",
+    )
+    if isinstance(kinds, list):
+        checkpoint = [saved_model(kind) for kind in kinds]
+    else:
+        checkpoint = saved_model(kinds)
+
+    task = Predict(
+        checkpoint=checkpoint,
+        in_data=Raw(store=tmp_path / "data.zarr/raw"),
+        out_data=[
+            Raw(store=tmp_path / f"data.zarr/prediction_{i}")
+            for i in range(len(kinds) if isinstance(kinds, list) else 1)
+        ],
+        **kwargs,
+    )
+
+    # multiprocessing=True builds the daisy task without loading the model
+    with task.task(multiprocessing=True) as daisy_task:
+        assert daisy_task.uses_gpu is expected
+
+
 @pytest.fixture
 def shifting_model(tmp_path):
     """A valid 3x3 convolution that copies the voxel up and to the left of each

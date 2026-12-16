@@ -9,8 +9,8 @@ description = "Plugin for Volara including ML-related tasks. This includes the `
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
-    "volara>=2.1.1",
-    "daisy>=1.2.2",
+    "volara>=2.4.0",
+    "daisy>=2.0.3",
     "gunpowder>=1.5.0",
     "funlib.geometry>=0.3",
     "funlib.persistence>=0.7",

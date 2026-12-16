@@ -155,6 +155,21 @@ class Predict(BlockwiseTask):
         shared_output_shape(self.checkpoint)
         return self
 
+    @model_validator(mode="after")
+    def _measure_the_gpu_when_workers_may_use_one(self) -> "Predict":
+        """``uses_gpu`` (volara's flag that has daisy record each block's
+        GPU memory and utilisation) defaults to what the model says of the
+        machine the task is built on: on for a model that would be given a
+        GPU there, off for a prediction on the CPU. With several models it
+        is on when any of them would be given a GPU. Workers choose their
+        device themselves (``select_device``), so when they run on other
+        machines than the one building the task, pass ``uses_gpu``."""
+        if "uses_gpu" not in self.model_fields_set:
+            self.uses_gpu = any(
+                model.may_use_gpu() for model in self.checkpoint_configs
+            )
+        return self
+
     @property
     def out_array_dtype(self) -> np.dtype:
         return np.dtype(np.uint8)
